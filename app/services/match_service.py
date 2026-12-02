@@ -8,12 +8,14 @@ from app.errors import ConflitoError, NaoEncontradoError, ProibidoError
 from app.extensions import db
 from app.models import MatchIdeiaDesafio
 from app.repositories import desafio_repository, ideia_repository, match_repository
+from app.services import auditoria_service
 
 _PERFIS_ANALISTA = {"analista/hub", "analista", "hub", "administrador",
                     "admin"}
 _SCORE_MINIMO = 0.1
 _IGNORAR = {"sobre", "entre", "muito", "quando", "porque", "ainda", "então",
             "também"}
+_STATUS_IDEIA_EM_AVALIACAO = {"submetida", "nova", "aceita", "em_match", "ajustes"}
 
 
 def _e_analista(perfis):
@@ -26,11 +28,19 @@ def _exigir_analista(perfis):
         raise ProibidoError("Apenas o Analista/Hub pode realizar esta ação.")
 
 
-def _match_para_dict(match):
+def _match_para_dict(match, ideias_info=None, desafios_titulos=None):
+    if ideias_info is None:
+        ideias_info = ideia_repository.titulos_e_codigos_por_ids([match.id_ideia])
+    if desafios_titulos is None:
+        desafios_titulos = desafio_repository.titulos_por_ids([match.id_desafio])
+    info_ideia = ideias_info.get(match.id_ideia, {})
     return {
         "id_match": match.id_match,
         "id_desafio": match.id_desafio,
+        "desafio_titulo": desafios_titulos.get(match.id_desafio),
         "id_ideia": match.id_ideia,
+        "ideia_codigo": info_ideia.get("codigo"),
+        "ideia_titulo": info_ideia.get("titulo"),
         "id_validado_por": match.id_validado_por,
         "score_compatibilidade": match.score_compatibilidade,
         "justificativa": match.justificativa,
@@ -73,7 +83,7 @@ def _pontuar(desafio, ideia, palavras_desafio):
     return round(score, 2), "Compatibilidade por regra: " + "; ".join(motivos) + "."
 
 
-def registrar(dados, perfis):
+def registrar(dados, perfis, id_usuario=None):
     _exigir_analista(perfis)
     desafio = desafio_repository.buscar_por_id(dados["id_desafio"])
     if not desafio:
@@ -94,6 +104,10 @@ def registrar(dados, perfis):
             origem_match="manual",
             status_match="PENDENTE"
         ))
+        auditoria_service.registrar(
+            id_usuario, "match", match.id_match, "CRIACAO",
+            f"Match manual criado entre ideia {ideia.id_ideia} e desafio {desafio.id_desafio}.",
+        )
         db.session.commit()
         db.session.refresh(match)
     except IntegrityError:
@@ -106,8 +120,10 @@ def registrar(dados, perfis):
 def listar(filtros, page, page_size, perfis):
     _exigir_analista(perfis)
     matches, total = match_repository.listar(filtros, page, page_size)
+    ideias_info = ideia_repository.titulos_e_codigos_por_ids(m.id_ideia for m in matches)
+    desafios_titulos = desafio_repository.titulos_por_ids(m.id_desafio for m in matches)
     return {
-        "items": [_match_para_dict(match) for match in matches],
+        "items": [_match_para_dict(match, ideias_info, desafios_titulos) for match in matches],
         "page": page,
         "page_size": page_size,
         "total": total,
@@ -123,7 +139,7 @@ def obter(id_match, perfis):
     return _match_para_dict(match)
 
 
-def sugerir_por_regra(dados, perfis):
+def sugerir_por_regra(dados, perfis, id_usuario=None):
     _exigir_analista(perfis)
     desafio = desafio_repository.buscar_por_id(dados["id_desafio"])
     if not desafio:
@@ -146,6 +162,11 @@ def sugerir_por_regra(dados, perfis):
             origem_match="regra",
             status_match="PENDENTE"
         )) for score, justificativa, ideia in pontuadas[:dados["limite"]]]
+        if matches:
+            auditoria_service.registrar(
+                id_usuario, "match", desafio.id_desafio, "SUGESTAO",
+                f"{len(matches)} sugestões de match geradas por regra para o desafio {desafio.id_desafio}.",
+            )
         db.session.commit()
         for match in matches:
             db.session.refresh(match)
@@ -153,7 +174,9 @@ def sugerir_por_regra(dados, perfis):
         db.session.rollback()
         raise ConflitoError("Não foi possível gerar as sugestões. Tente novamente.")
 
-    return {"sugestoes": [_match_para_dict(match) for match in matches]}
+    ideias_info = ideia_repository.titulos_e_codigos_por_ids(m.id_ideia for m in matches)
+    desafios_titulos = {desafio.id_desafio: desafio.titulo}
+    return {"sugestoes": [_match_para_dict(match, ideias_info, desafios_titulos) for match in matches]}
 
 
 def validar(id_match, dados, id_usuario, perfis):
@@ -172,8 +195,23 @@ def validar(id_match, dados, id_usuario, perfis):
         rotulo = "Validado" if validando else "Descartado"
         match.justificativa = _acrescentar(match.justificativa, rotulo, dados["justificativa"])
 
+    if validando:
+        ideia = ideia_repository.buscar_por_id(match.id_ideia)
+        desafio = desafio_repository.buscar_por_id(match.id_desafio)
+        if ideia is not None:
+            status_ideia = (ideia.status or "").strip().casefold().replace("-", "_")
+            if status_ideia in _STATUS_IDEIA_EM_AVALIACAO:
+                ideia_repository.alterar_status(ideia, "em_avaliacao")
+            if not (ideia.categoria or "").strip() and desafio and desafio.categoria:
+                ideia.categoria = desafio.categoria
+
     try:
         match_repository.atualizar(match)
+        auditoria_service.registrar(
+            id_usuario, "match", match.id_match,
+            "APROVAR" if validando else "DESCARTAR",
+            f"Match {match.id_match} {'validado' if validando else 'descartado'}.",
+        )
         db.session.commit()
         db.session.refresh(match)
     except IntegrityError:

@@ -13,7 +13,7 @@ load_dotenv()
 
 def create_app(config=None):
     app = Flask(__name__)
-    app.json.ensure_ascii = False  
+    app.json.ensure_ascii = False
 
     db_url = os.getenv("DATABASE_URL")
     if db_url and db_url.startswith("postgres://"):
@@ -36,13 +36,13 @@ def create_app(config=None):
     jwt.init_app(app)
     limiter.init_app(app)
 
-
     from app import models
-
 
     registrar_error_handlers(app)
 
-    from app.routes import bp_auth, bp_health, bp_desafio, bp_ideia, bp_match, bp_triagem, bp_ia, bp_projeto
+    from app.routes import (bp_auditoria, bp_auth, bp_dashboard, bp_desafio,
+                            bp_health, bp_ia, bp_ideia, bp_match, bp_mvp,
+                            bp_projeto, bp_resultado, bp_triagem)
     app.register_blueprint(bp_health)
     app.register_blueprint(bp_auth)
     app.register_blueprint(bp_ideia)
@@ -51,5 +51,9 @@ def create_app(config=None):
     app.register_blueprint(bp_triagem)
     app.register_blueprint(bp_ia)
     app.register_blueprint(bp_projeto)
+    app.register_blueprint(bp_mvp)
+    app.register_blueprint(bp_resultado)
+    app.register_blueprint(bp_auditoria)
+    app.register_blueprint(bp_dashboard)
 
     return app

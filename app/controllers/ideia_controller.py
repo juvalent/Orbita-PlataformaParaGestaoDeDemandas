@@ -1,8 +1,8 @@
 from flask import jsonify, request
 from flask_jwt_extended import get_jwt, get_jwt_identity
 
-from app.schemas.ideia_schema import (IdeiaAtualizarSchema, IdeiaCriarSchema,
-                                      IdeiaFiltroSchema)
+from app.schemas.ideia_schema import (IdeiaAjustesSchema, IdeiaAtualizarSchema,
+                                      IdeiaCriarSchema, IdeiaFiltroSchema)
 from app.services import ideia_service
 
 
@@ -48,7 +48,8 @@ def atualizar(id_ideia):
 
 
 def aprovar(id_ideia):
-    return jsonify(ideia_service.aprovar(id_ideia, _perfis_do_token())), 200
+    return jsonify(ideia_service.aprovar(
+        id_ideia, _perfis_do_token(), _id_usuario_logado())), 200
 
 
 def aceitar(id_ideia):
@@ -57,6 +58,12 @@ def aceitar(id_ideia):
 
 def rejeitar(id_ideia):
     return jsonify(ideia_service.rejeitar(id_ideia, _id_usuario_logado(), _perfis_do_token())), 200
+
+
+def solicitar_ajustes(id_ideia):
+    dados = IdeiaAjustesSchema().load(_json_da_requisicao())
+    return jsonify(ideia_service.solicitar_ajustes(
+        id_ideia, dados, _id_usuario_logado(), _perfis_do_token())), 200
 
 
 def arquivar(id_ideia):

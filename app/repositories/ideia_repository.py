@@ -48,6 +48,16 @@ def listar(filtros, page, page_size, escopo=None):
     return list(db.session.scalars(consulta)), total
 
 
+def titulos_e_codigos_por_ids(ids):
+    ids = set(ids)
+    if not ids:
+        return {}
+    consulta = select(Ideia.id_ideia, Ideia.codigo, Ideia.titulo).where(
+        Ideia.id_ideia.in_(ids))
+    return {row[0]: {"codigo": row[1], "titulo": row[2]}
+            for row in db.session.execute(consulta).all()}
+
+
 def ultimo_codigo_do_ano(ano):
     consulta = (select(Ideia.codigo)
                 .where(Ideia.codigo.like(f"IDE-{ano}-%"))

@@ -1,4 +1,4 @@
-from flask import Blueprint
+from flask import Blueprint, request
 from flask_jwt_extended import verify_jwt_in_request
 
 from app.controllers import projeto_controller
@@ -8,6 +8,8 @@ bp_projeto = Blueprint("projeto", __name__, url_prefix="/api/v1/projetos")
 
 @bp_projeto.before_request
 def exigir_token():
+    if request.method == "OPTIONS":
+        return None
     verify_jwt_in_request()
 
 

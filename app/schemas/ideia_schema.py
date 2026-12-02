@@ -155,6 +155,11 @@ class IdeiaResponseSchema(Schema):
     data_atualizacao = fields.DateTime(format="iso", dump_only=True, allow_none=True)
 
 
+class IdeiaAjustesSchema(_SchemaIdeiaBase):
+    justificativa = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=5000))
+    motivo = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=5000))
+
+
 # Nomes equivalentes do guia técnico, mantidos para facilitar integração futura.
 IdeiaCreateSchema = IdeiaCriarSchema
 IdeiaUpdateSchema = IdeiaAtualizarSchema

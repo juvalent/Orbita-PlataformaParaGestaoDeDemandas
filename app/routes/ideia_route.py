@@ -47,6 +47,17 @@ bp_ideia.add_url_rule(
     methods=["POST"],
 )
 bp_ideia.add_url_rule(
+    "/<int:id_ideia>/solicitar-ajustes",
+    view_func=jwt_required()(ideia_controller.solicitar_ajustes),
+    methods=["POST"],
+)
+bp_ideia.add_url_rule(
+    "/<int:id_ideia>/ajustes",
+    view_func=jwt_required()(ideia_controller.solicitar_ajustes),
+    endpoint="solicitar_ajustes_alias",
+    methods=["POST"],
+)
+bp_ideia.add_url_rule(
     "/<int:id_ideia>/arquivar",
     view_func=jwt_required()(ideia_controller.arquivar),
     methods=["POST"],

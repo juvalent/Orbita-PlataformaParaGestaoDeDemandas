@@ -8,7 +8,9 @@ from .triagem import Triagem
 from .projeto import Projeto
 from .movimentacao_kanban import MovimentacaoKanban
 from .mvp import Mvp
+from .evidencia_mvp import EvidenciaMvp
 from .resultado import Resultado
+from .evidencia_resultado import EvidenciaResultado
 from .auditoria import Auditoria
 from .ai_embedding import AiEmbedding
 from .ai_sugestao import AiSugestao

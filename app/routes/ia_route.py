@@ -12,6 +12,8 @@ bp = Blueprint("ia", __name__, url_prefix="/api/v1/ia")
 
 @bp.before_request
 def exigir_token():
+    if request.method == "OPTIONS":
+        return None
     verify_jwt_in_request()
 
 

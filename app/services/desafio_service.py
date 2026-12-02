@@ -6,6 +6,7 @@ from app.errors import (AppError, ConflitoError, NaoEncontradoError, ProibidoErr
 from app.extensions import db
 from app.models import Desafio
 from app.repositories import desafio_repository, usuario_repository
+from app.services import auditoria_service
 
 _PERFIS_ANALISTA = {"analista/hub", "analista", "hub", "administrador",
                     "admin"}
@@ -58,6 +59,7 @@ def _desafio_para_dict(desafio):
         "data_atualizacao": desafio.data_atualizacao.isoformat()
     }
 
+
 def registrar(dados, id_usuario, perfis):
     _exigir_gestor_ou_analista(perfis)
 
@@ -85,6 +87,10 @@ def registrar(dados, id_usuario, perfis):
             categoria=dados.get("categoria"),
             status=dados.get("status", "aberto")
         ))
+        auditoria_service.registrar(
+            id_usuario, "desafio", desafio.id_desafio, "CRIACAO",
+            f"Desafio '{desafio.titulo}' criado.",
+        )
         db.session.commit()
         db.session.refresh(desafio)
     except IntegrityError:
@@ -92,6 +98,7 @@ def registrar(dados, id_usuario, perfis):
         raise ConflitoError("Não foi possível registrar o desafio com os dados informados.")
 
     return _desafio_para_dict(desafio)
+
 
 def listar(filtros, page, page_size, perfis):
     # colaborador só enxerga desafios abertos
@@ -106,6 +113,7 @@ def listar(filtros, page, page_size, perfis):
         "pages": ceil(total / page_size) if total else 0
     }
 
+
 def obter(id_desafio, perfis):
     desafio = desafio_repository.buscar_por_id(id_desafio)
     if not desafio:
@@ -114,17 +122,24 @@ def obter(id_desafio, perfis):
         raise ProibidoError("Este desafio não está aberto para consulta.")
     return _desafio_para_dict(desafio)
 
+
 def remover(id_desafio, id_usuario, perfis):
     desafio = desafio_repository.buscar_por_id(id_desafio)
     if not desafio:
         raise NaoEncontradoError("Desafio não encontrado.")
     _exigir_gerenciar(desafio, id_usuario, perfis)
     try:
+        titulo = desafio.titulo
         desafio_repository.deletar(desafio)
+        auditoria_service.registrar(
+            id_usuario, "desafio", id_desafio, "EXCLUSAO",
+            f"Desafio '{titulo}' removido.",
+        )
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         raise ConflitoError("Este desafio possui ideias vinculadas e não pode ser removido.")
+
 
 def atualizar(id_desafio, dados, id_usuario, perfis):
     desafio = desafio_repository.buscar_por_id(id_desafio)
@@ -143,6 +158,10 @@ def atualizar(id_desafio, dados, id_usuario, perfis):
 
     try:
         desafio_repository.atualizar(desafio)
+        auditoria_service.registrar(
+            id_usuario, "desafio", desafio.id_desafio, "ATUALIZACAO",
+            "Desafio atualizado: " + ", ".join(sorted(alterados.keys())) + ".",
+        )
         db.session.commit()
         db.session.refresh(desafio)
     except IntegrityError:

@@ -7,7 +7,7 @@ import requests
 
 from app.errors import IAIndisponivelError, IATimeoutError, NaoEncontradoError
 from app.extensions import db
-from app.models import (AiEmbedding, AiSugestao, Desafio, Ideia,
+from app.models import (AiEmbedding, AiSugestao, Auditoria, Desafio, Ideia,
                         MatchIdeiaDesafio, Usuario)
 from app.services import ia_match_service
 
@@ -66,8 +66,8 @@ def provedor(monkeypatch):
 @pytest.fixture()
 def cenario(app):
     with app.app_context():
-        for t in (AiSugestao, MatchIdeiaDesafio, AiEmbedding, Ideia, Desafio,
-                  Usuario):
+        for t in (AiSugestao, Auditoria, MatchIdeiaDesafio, AiEmbedding, Ideia,
+                  Desafio, Usuario):
             db.session.query(t).delete()
         u = Usuario(nome="Ana", email="ana@x.com", senha_hash="x")
         db.session.add(u)

@@ -1,3 +1,4 @@
+from flask import request
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -13,3 +14,8 @@ class Base(DeclarativeBase):
 db = SQLAlchemy(model_class=Base)
 jwt = JWTManager()
 limiter = Limiter(key_func=get_remote_address)
+
+
+@limiter.request_filter
+def _ignorar_preflight():
+    return request.method == "OPTIONS"
